@@ -52,7 +52,7 @@ tfoot td{font-weight:700}.mu{color:var(--mu);font-size:13px}.wa{color:var(--wa)}
 <div id="out"></div>
 </main>
 <script>
-const KEYS=[["PC","PC",15],["CF","CF",20],["EC","EC",20],["PREMIUM","Premium",20],["ACC","Akcesoria",5],["EXC","Wyjątek",40]];
+const KEYS=[["PC","PC",15],["CF","CF",20],["EC","EC",20],["ACC","Akcesoria",5],["EXC","Wyjątek",40]];
 let cfg={rates:{},exc:""};KEYS.forEach(k=>cfg.rates[k[0]]=k[2]);
 try{const s=localStorage.getItem("prow_cfg");if(s){const o=JSON.parse(s);Object.assign(cfg.rates,o.rates||{});cfg.exc=o.exc||""}}catch(e){}
 let wb=null,sel={},fPerson="*",shopSheets=[];
