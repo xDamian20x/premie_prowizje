@@ -16,6 +16,10 @@ main{max-width:950px;margin:0 auto;padding:16px}
 h1{font-size:22px;margin:4px 0 12px}h2{font-size:16px;margin:0 0 8px}
 .c{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
 .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:10px}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.mgr-box{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);cursor:pointer;user-select:none}
+.mgr-box input{width:18px;height:18px;accent-color:var(--ac);cursor:pointer;margin:0}
+.mgr-box span{font-size:14px;font-weight:600;color:var(--tx)}
 label{display:block;font-size:12px;color:var(--mu);margin-bottom:4px}
 input[type=number],textarea{width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
 textarea{min-height:90px}
@@ -41,7 +45,13 @@ tfoot td{font-weight:700}.mu{color:var(--mu);font-size:13px}.wa{color:var(--wa)}
 </div>
 
 <div class="c">
-<h2>2. Stawki (zł za sztukę)</h2>
+<div class="top-row">
+<h2 style="margin:0">2. Stawki (zł za sztukę)</h2>
+<label class="mgr-box" for="isMgr">
+<input id="isMgr" type="checkbox">
+<span>Jestem kierownikiem</span>
+</label>
+</div>
 <div class="g" id="rates"></div>
 <div style="margin-top:12px">
 <label>Wyjątki za stawkę wyjątku – jedna nazwa produktu w linii (wystarczy fragment nazwy)</label>
@@ -63,20 +73,42 @@ const KEYS=[
  ["FORMULATIONS","Formulations",5],
  ["EXC","Wyjątek",40]
 ];
+
+const DEF_STD_RATES={PC:15,CF:20,CF30:30,EC:20,ROBOT:50,ACC:5,FORMULATIONS:5,EXC:40};
+const DEF_MGR_RATES={PC:15,CF:20,CF30:10,EC:20,ROBOT:50,ACC:5,FORMULATIONS:0,EXC:40};
+
 const DEF_CF30=[
  "SV47 V15 DT Submarine EU/CH/TR SYe/Ir/Nk",
  "692B Piston Animal Submarine",
  "692B Piston Animal Core"
 ];
 
-let cfg={rates:{},cf30:DEF_CF30.slice(),exc:""};
-KEYS.forEach(k=>cfg.rates[k[0]]=k[2]);
+const MGR_CF30_KEYWORDS=[
+ "sv47 v15 dt submarine eu/ch/tr sye/ir/nk",
+ "692b piston animal submarine",
+ "692b piston animal core",
+ "gen5",
+ "submarine",
+ "wash",
+ "piston",
+ "sv53a"
+];
+
+let cfg={
+ isMgr:false,
+ rates:{...DEF_STD_RATES},
+ mgrRates:{...DEF_MGR_RATES},
+ cf30:DEF_CF30.slice(),
+ exc:""
+};
 
 try{
- const s=localStorage.getItem("prow_cfg_v4");
+ const s=localStorage.getItem("prow_cfg_v5");
  if(s){
   const o=JSON.parse(s);
+  if(typeof o.isMgr==="boolean")cfg.isMgr=o.isMgr;
   Object.assign(cfg.rates,o.rates||{});
+  Object.assign(cfg.mgrRates,o.mgrRates||{});
   if(Array.isArray(o.cf30))cfg.cf30=o.cf30;
   if(o.exc!==undefined)cfg.exc=o.exc;
  }
@@ -87,14 +119,41 @@ const $=id=>document.getElementById(id);
 const norm=s=>String(s==null?"":s).trim().toLowerCase();
 const zl=n=>n.toLocaleString("pl-PL")+" zł";
 
+function activeRates(){
+ return cfg.isMgr ? cfg.mgrRates : cfg.rates;
+}
+
 function save(){
- try{localStorage.setItem("prow_cfg_v4",JSON.stringify(cfg))}catch(e){}
+ try{localStorage.setItem("prow_cfg_v5",JSON.stringify(cfg))}catch(e){}
+}
+
+function renderRatesInputs(){
+ const R=activeRates();
+ $("rates").innerHTML=KEYS.map(k=>{
+  const lbl=(cfg.isMgr && k[0]==="CF30") ? "Dodatek spec. (+)" : k[1];
+  return `<div><label>${lbl}</label><input type="number" min="0" data-k="${k[0]}" value="${R[k[0]]}"></div>`;
+ }).join("");
+ $("rates").oninput=e=>{
+  const k=e.target.dataset.k;
+  if(!k)return;
+  const val=parseFloat(e.target.value)||0;
+  if(cfg.isMgr)cfg.mgrRates[k]=val;
+  else cfg.rates[k]=val;
+  save();
+  calc();
+ };
 }
 
 function initUI(){
- $("rates").innerHTML=KEYS.map(k=>`<div><label>${k[1]}</label><input type="number" min="0" data-k="${k[0]}" value="${cfg.rates[k[0]]}"></div>`).join("");
+ $("isMgr").checked=cfg.isMgr;
+ $("isMgr").onchange=e=>{
+  cfg.isMgr=e.target.checked;
+  save();
+  renderRatesInputs();
+  calc();
+ };
+ renderRatesInputs();
  $("exc").value=cfg.exc;
- $("rates").oninput=e=>{cfg.rates[e.target.dataset.k]=parseFloat(e.target.value)||0;save();calc()};
  $("exc").oninput=e=>{cfg.exc=e.target.value;save();calc()};
  save();
 }
@@ -131,8 +190,8 @@ function parseSheet(name){
 function calc(){
  if(!wb){$("out").innerHTML="";return}
  const exc=cfg.exc.split("\n").map(norm).filter(Boolean);
- const cf30List=(cfg.cf30||[]).map(norm).filter(Boolean);
- const R=cfg.rates;
+ const cf30List=(cfg.isMgr ? MGR_CF30_KEYWORDS : (cfg.cf30||[])).map(norm).filter(Boolean);
+ const R=activeRates();
  let recs=[];const fsv=$("fs").value;(fsv==="*"?shopSheets:[shopSheets[fsv]]).forEach(n=>recs=recs.concat(parseSheet(n)));
  const pl=[...new Set(recs.map(r=>r.person))].sort();if(!pl.includes(fPerson))fPerson="*";
  $("fp").innerHTML='<option value="*">Wszystkie osoby</option>'+pl.map(p=>`<option>${p}</option>`).join("");$("fp").value=fPerson;
@@ -141,12 +200,24 @@ function calc(){
  recs.forEach(r=>{
   const prodNorm=norm(r.product);
   const isE=exc.some(x=>prodNorm.includes(x));
-  const isCF30=!isE && cf30List.some(x=>prodNorm.includes(x));
-  let key=isE?"EXC":r.cat;
+  const isSpec=!isE && cf30List.some(x=>prodNorm.includes(x));
+  let catNorm=r.cat;
+  if(cfg.isMgr && (catNorm==="ORAL" || catNorm==="ORAL CARE"))catNorm="FORMULATIONS";
+
+  let key=isE?"EXC":catNorm;
   let pay=0;
-  if(isE){pay=R.EXC;}
-  else if(isCF30){pay=R.CF30;key="CF";}
-  else{
+  if(isE){
+   pay=R.EXC;
+  }else if(isSpec){
+   if(cfg.isMgr){
+    const baseCat=(R[catNorm]!==undefined)?R[catNorm]:0;
+    pay=baseCat + R.CF30;
+    key=catNorm || "CF";
+   }else{
+    pay=R.CF30;
+    key="CF";
+   }
+  }else{
    pay=R[key];
    if(pay===undefined){pay=0;unk[r.cat||"(pusta)"]=(unk[r.cat||"(pusta)"]||0)+1}
   }
@@ -157,7 +228,7 @@ function calc(){
  });
  const cols=["PC","CF","EC","ROBOT","ACC","FORMULATIONS","EXC"];
  const lab={PC:"PC",CF:"CF",EC:"EC",ROBOT:"Robot",ACC:"Akc.",FORMULATIONS:"Form.",EXC:"Wyj."};
- let h=`<div class="c"><div class="mu">Razem do wypłaty</div><div class="big">${zl(tot)}</div><div class="mu">${recs.length} sprzedaży z ${Object.keys(S).length} arkuszy</div>`;
+ let h=`<div class="c"><div class="mu">Razem do wypłaty${cfg.isMgr?" (tryb kierownika)":""}</div><div class="big">${zl(tot)}</div><div class="mu">${recs.length} sprzedaży z ${Object.keys(S).length} arkuszy</div>`;
  if(!recs.length)h+='<p class="wa">Nie znaleziono żadnych sprzedaży w wybranych arkuszach (szukam nagłówków Osoba i Produkt).</p>';
  if(Object.keys(unk).length)h+=`<p class="wa">Brak stawki dla kategorii: ${Object.entries(unk).map(([k,v])=>k+" ("+v+")").join(", ")} – policzono 0 zł.</p>`;
  h+=`</div><div class="c"><h2>Per osoba</h2><div class="sw"><table><thead><tr><th>Osoba</th>${cols.map(c=>`<th>${lab[c]}</th>`).join("")}<th>Suma</th></tr></thead><tbody>`;
