@@ -20,6 +20,10 @@ h1{font-size:22px;margin:4px 0 12px}h2{font-size:16px;margin:0 0 8px}
 .mgr-box{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);cursor:pointer;user-select:none}
 .mgr-box input{width:18px;height:18px;accent-color:var(--ac);cursor:pointer;margin:0}
 .mgr-box span{font-size:14px;font-weight:600;color:var(--tx)}
+.bonus-row{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.bonus-box{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);cursor:pointer;user-select:none}
+.bonus-box input{width:18px;height:18px;accent-color:var(--ok);cursor:pointer;margin:0}
+.bonus-box span{font-size:14px;color:var(--tx)}
 label{display:block;font-size:12px;color:var(--mu);margin-bottom:4px}
 input[type=number],textarea{width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
 textarea{min-height:90px}
@@ -87,6 +91,8 @@ const DEF_CF30=[
 
 let cfg={
  isMgr:false,
+ b80:false,
+ b100:false,
  rates:{...DEF_STD_RATES},
  mgrRates:{...DEF_MGR_RATES},
  cf30:DEF_CF30.slice(),
@@ -94,10 +100,12 @@ let cfg={
 };
 
 try{
- const s=localStorage.getItem("prow_cfg_v9");
+ const s=localStorage.getItem("prow_cfg_v10");
  if(s){
   const o=JSON.parse(s);
   if(typeof o.isMgr==="boolean")cfg.isMgr=o.isMgr;
+  if(typeof o.b80==="boolean")cfg.b80=o.b80;
+  if(typeof o.b100==="boolean")cfg.b100=o.b100;
   Object.assign(cfg.rates,o.rates||{});
   Object.assign(cfg.mgrRates,o.mgrRates||{});
   if(Array.isArray(o.cf30))cfg.cf30=o.cf30;
@@ -108,14 +116,14 @@ try{
 let wb=null,sel={},fPerson="*",shopSheets=[];
 const $=id=>document.getElementById(id);
 const norm=s=>String(s==null?"":s).trim().toLowerCase();
-const zl=n=>n.toLocaleString("pl-PL")+" zł";
+const zl=n=>Number(n).toLocaleString("pl-PL",{maximumFractionDigits:2})+" zł";
 
 function activeRates(){
  return cfg.isMgr ? cfg.mgrRates : cfg.rates;
 }
 
 function save(){
- try{localStorage.setItem("prow_cfg_v9",JSON.stringify(cfg))}catch(e){}
+ try{localStorage.setItem("prow_cfg_v10",JSON.stringify(cfg))}catch(e){}
 }
 
 function renderRatesInputs(){
@@ -178,6 +186,25 @@ function parseSheet(name){
  return out;
 }
 
+function bindBonusEvents(){
+ const cb80=$("cb80");
+ const cb100=$("cb100");
+ if(cb80){
+  cb80.onchange=e=>{
+   cfg.b80=e.target.checked;
+   save();
+   calc();
+  };
+ }
+ if(cb100){
+  cb100.onchange=e=>{
+   cfg.b100=e.target.checked;
+   save();
+   calc();
+  };
+ }
+}
+
 function calc(){
  if(!wb){$("out").innerHTML="";return}
  const exc=cfg.exc.split("\n").map(norm).filter(Boolean);
@@ -187,7 +214,7 @@ function calc(){
  const pl=[...new Set(recs.map(r=>r.person))].sort();if(!pl.includes(fPerson))fPerson="*";
  $("fp").innerHTML='<option value="*">Wszystkie osoby</option>'+pl.map(p=>`<option>${p}</option>`).join("");$("fp").value=fPerson;
  recs=recs.filter(r=>fPerson==="*"||r.person===fPerson);
- const P={},S={},unk={};let tot=0;
+ const P={},S={},unk={};let baseTot=0;
  recs.forEach(r=>{
   const prodNorm=norm(r.product);
   const isE=exc.some(x=>prodNorm.includes(x));
@@ -209,11 +236,24 @@ function calc(){
   r.key=key;r.pay=pay;
   const p=P[r.person]=P[r.person]||{n:0,sum:0,by:{}};
   p.n++;p.sum+=r.pay;p.by[key]=(p.by[key]||0)+1;
-  const s=S[r.shop]=S[r.shop]||{n:0,sum:0};s.n++;s.sum+=r.pay;tot+=r.pay;
+  const s=S[r.shop]=S[r.shop]||{n:0,sum:0};s.n++;s.sum+=r.pay;baseTot+=r.pay;
  });
+
+ const bonus80 = cfg.b80 ? baseTot * 0.10 : 0;
+ const bonus100 = cfg.b100 ? baseTot * 0.10 : 0;
+ const finalTot = baseTot + bonus80 + bonus100;
+
  const cols=["PC","CF","EC","ROBOT","ACC","FORMULATIONS","EXC"];
  const lab={PC:"PC",CF:"CF",EC:"EC",ROBOT:"Robot",ACC:"Akc.",FORMULATIONS:"Form.",EXC:"Wyj."};
- let h=`<div class="c"><div class="mu">Razem do wypłaty${cfg.isMgr?" (tryb kierownika)":""}</div><div class="big">${zl(tot)}</div><div class="mu">${recs.length} sprzedaży z ${Object.keys(S).length} arkuszy</div>`;
+ let h=`<div class="c"><div class="mu">Razem do wypłaty${cfg.isMgr?" (tryb kierownika)":""}</div><div class="big">${zl(finalTot)}</div>`;
+ h+=`<div class="bonus-row">`;
+ h+=`<label class="bonus-box" for="cb80"><input id="cb80" type="checkbox" ${cfg.b80?"checked":""}><span>+10% za 80% targetu</span></label>`;
+ h+=`<label class="bonus-box" for="cb100"><input id="cb100" type="checkbox" ${cfg.b100?"checked":""}><span>+10% za 100% targetu</span></label>`;
+ h+=`</div>`;
+ if(cfg.b80 || cfg.b100){
+  h+=`<div class="mu">Baza: ${zl(baseTot)}${cfg.b80?` + 10% (80%): ${zl(bonus80)}`:""}${cfg.b100?` + 10% (100%): ${zl(bonus100)}`:""}</div>`;
+ }
+ h+=`<div class="mu">${recs.length} sprzedaży z ${Object.keys(S).length} arkuszy</div>`;
  if(!recs.length)h+='<p class="wa">Nie znaleziono żadnych sprzedaży w wybranych arkuszach (szukam nagłówków Osoba i Produkt).</p>';
  if(Object.keys(unk).length)h+=`<p class="wa">Brak stawki dla kategorii: ${Object.entries(unk).map(([k,v])=>k+" ("+v+")").join(", ")} – policzono 0 zł.</p>`;
  h+=`</div><div class="c"><h2>Per osoba</h2><div class="sw"><table><thead><tr><th>Osoba</th>${cols.map(c=>`<th>${lab[c]}</th>`).join("")}<th>Suma</th></tr></thead><tbody>`;
@@ -228,6 +268,7 @@ function calc(){
  });
  h+=`</tbody></table></div></div>`;
  $("out").innerHTML=h;
+ bindBonusEvents();
 }
 initUI();
 </script>
