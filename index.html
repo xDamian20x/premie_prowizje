@@ -16,10 +16,9 @@ main{max-width:950px;margin:0 auto;padding:16px}
 h1{font-size:22px;margin:4px 0 12px}h2{font-size:16px;margin:0 0 8px}
 .c{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
 .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:10px}
-.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
 label{display:block;font-size:12px;color:var(--mu);margin-bottom:4px}
 input[type=number],textarea{width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
-textarea{min-height:95px}
+textarea{min-height:90px}
 button,.f{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:10px 14px;font:inherit;cursor:pointer;display:inline-block}
 input[type=file]{display:none}
 .sw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}
@@ -44,15 +43,9 @@ tfoot td{font-weight:700}.mu{color:var(--mu);font-size:13px}.wa{color:var(--wa)}
 <div class="c">
 <h2>2. Stawki (zł za sztukę)</h2>
 <div class="g" id="rates"></div>
-<div class="g2">
-<div>
-<label>Produkty za stawkę CF(30) – jedna nazwa lub fragment w linii</label>
-<textarea id="cf30"></textarea>
-</div>
-<div>
-<label>Wyjątki (stawka „Wyjątek”) – najwyższy priorytet</label>
+<div style="margin-top:12px">
+<label>Wyjątki za stawkę wyjątku – jedna nazwa produktu w linii (wystarczy fragment nazwy)</label>
 <textarea id="exc" placeholder="np. V12 Slim Absolute"></textarea>
-</div>
 </div>
 <p class="mu" style="margin-top:8px">Ustawienia zapamiętują się w tej przeglądarce.</p>
 </div>
@@ -70,16 +63,21 @@ const KEYS=[
  ["FORMULATIONS","Formulations",5],
  ["EXC","Wyjątek",40]
 ];
-const DEF_CF30="SV47 V15 DT Submarine EU/CH/TR SYe/Ir/Nk\n692B Piston Animal Submarine\n692B Piston Animal Core";
-let cfg={rates:{},cf30:DEF_CF30,exc:""};
+const DEF_CF30=[
+ "SV47 V15 DT Submarine EU/CH/TR SYe/Ir/Nk",
+ "692B Piston Animal Submarine",
+ "692B Piston Animal Core"
+];
+
+let cfg={rates:{},cf30:DEF_CF30.slice(),exc:""};
 KEYS.forEach(k=>cfg.rates[k[0]]=k[2]);
 
 try{
- const s=localStorage.getItem("prow_cfg_v3");
+ const s=localStorage.getItem("prow_cfg_v4");
  if(s){
   const o=JSON.parse(s);
   Object.assign(cfg.rates,o.rates||{});
-  if(o.cf30!==undefined)cfg.cf30=o.cf30;
+  if(Array.isArray(o.cf30))cfg.cf30=o.cf30;
   if(o.exc!==undefined)cfg.exc=o.exc;
  }
 }catch(e){}
@@ -89,15 +87,16 @@ const $=id=>document.getElementById(id);
 const norm=s=>String(s==null?"":s).trim().toLowerCase();
 const zl=n=>n.toLocaleString("pl-PL")+" zł";
 
-function save(){try{localStorage.setItem("prow_cfg_v3",JSON.stringify(cfg))}catch(e){}}
+function save(){
+ try{localStorage.setItem("prow_cfg_v4",JSON.stringify(cfg))}catch(e){}
+}
 
 function initUI(){
  $("rates").innerHTML=KEYS.map(k=>`<div><label>${k[1]}</label><input type="number" min="0" data-k="${k[0]}" value="${cfg.rates[k[0]]}"></div>`).join("");
- $("cf30").value=cfg.cf30;
  $("exc").value=cfg.exc;
  $("rates").oninput=e=>{cfg.rates[e.target.dataset.k]=parseFloat(e.target.value)||0;save();calc()};
- $("cf30").oninput=e=>{cfg.cf30=e.target.value;save();calc()};
  $("exc").oninput=e=>{cfg.exc=e.target.value;save();calc()};
+ save();
 }
 
 $("file").onchange=async e=>{
@@ -132,7 +131,7 @@ function parseSheet(name){
 function calc(){
  if(!wb){$("out").innerHTML="";return}
  const exc=cfg.exc.split("\n").map(norm).filter(Boolean);
- const cf30List=cfg.cf30.split("\n").map(norm).filter(Boolean);
+ const cf30List=(cfg.cf30||[]).map(norm).filter(Boolean);
  const R=cfg.rates;
  let recs=[];const fsv=$("fs").value;(fsv==="*"?shopSheets:[shopSheets[fsv]]).forEach(n=>recs=recs.concat(parseSheet(n)));
  const pl=[...new Set(recs.map(r=>r.person))].sort();if(!pl.includes(fPerson))fPerson="*";
