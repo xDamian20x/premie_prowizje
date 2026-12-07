@@ -20,7 +20,7 @@ h1{font-size:22px;margin:4px 0 12px}h2{font-size:16px;margin:0 0 8px}
 .mgr-box{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);cursor:pointer;user-select:none}
 .mgr-box input{width:18px;height:18px;accent-color:var(--ac);cursor:pointer;margin:0}
 .mgr-box span{font-size:14px;font-weight:600;color:var(--tx)}
-.bonus-row{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.bonus-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
 .bonus-box{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);cursor:pointer;user-select:none}
 .bonus-box input{width:18px;height:18px;accent-color:var(--ok);cursor:pointer;margin:0}
 .bonus-box span{font-size:14px;color:var(--tx)}
@@ -33,7 +33,6 @@ input[type=file]{display:none}
 th,td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}
 th:first-child,td:first-child,td.l,th.l{text-align:left}
 tfoot td{font-weight:700}.mu{color:var(--mu);font-size:13px}.wa{color:var(--wa)}.big{font-size:28px;font-weight:700;color:var(--ok)}
-.chip{display:inline-block;margin:2px 6px 2px 0}.chip input{margin-right:4px}
 </style>
 </head>
 <body>
@@ -58,10 +57,18 @@ tfoot td{font-weight:700}.mu{color:var(--mu);font-size:13px}.wa{color:var(--wa)}
 </div>
 <div class="g" id="rates"></div>
 <div style="margin-top:12px">
-<label>Wyjątki za stawkę wyjątku jedna nazwa produktu w linii </label>
+<label>Wyjątki za stawkę wyjątku – jedna nazwa produktu w linii (wystarczy fragment nazwy)</label>
 <textarea id="exc" placeholder="np. V12 Slim Absolute"></textarea>
 </div>
 <p class="mu" style="margin-top:8px">Ustawienia zapamiętują się w tej przeglądarce.</p>
+</div>
+
+<div class="c">
+<h2>3. Premia za target</h2>
+<div class="bonus-row">
+<label class="bonus-box" for="cb80"><input id="cb80" type="checkbox"><span>+10% za 80% targetu</span></label>
+<label class="bonus-box" for="cb100"><input id="cb100" type="checkbox"><span>+10% za 100% targetu</span></label>
+</div>
 </div>
 
 <div id="out"></div>
@@ -100,7 +107,7 @@ let cfg={
 };
 
 try{
- const s=localStorage.getItem("prow_cfg_v10");
+ const s=localStorage.getItem("prow_cfg_v11");
  if(s){
   const o=JSON.parse(s);
   if(typeof o.isMgr==="boolean")cfg.isMgr=o.isMgr;
@@ -123,7 +130,7 @@ function activeRates(){
 }
 
 function save(){
- try{localStorage.setItem("prow_cfg_v10",JSON.stringify(cfg))}catch(e){}
+ try{localStorage.setItem("prow_cfg_v11",JSON.stringify(cfg))}catch(e){}
 }
 
 function renderRatesInputs(){
@@ -149,6 +156,18 @@ function initUI(){
   cfg.isMgr=e.target.checked;
   save();
   renderRatesInputs();
+  calc();
+ };
+ $("cb80").checked=cfg.b80;
+ $("cb80").onchange=e=>{
+  cfg.b80=e.target.checked;
+  save();
+  calc();
+ };
+ $("cb100").checked=cfg.b100;
+ $("cb100").onchange=e=>{
+  cfg.b100=e.target.checked;
+  save();
   calc();
  };
  renderRatesInputs();
@@ -184,25 +203,6 @@ function parseSheet(name){
   out.push({shop,person:p,product:pr,cat:String(r[iC]||"").trim().toUpperCase(),amount:parseFloat(String(r[iK]).replace(/[^\d,.-]/g,"").replace(",","."))||0,acc:iA>=0?String(r[iA]||"").trim():"",week:iW>=0?r[iW]:""});
  }
  return out;
-}
-
-function bindBonusEvents(){
- const cb80=$("cb80");
- const cb100=$("cb100");
- if(cb80){
-  cb80.onchange=e=>{
-   cfg.b80=e.target.checked;
-   save();
-   calc();
-  };
- }
- if(cb100){
-  cb100.onchange=e=>{
-   cfg.b100=e.target.checked;
-   save();
-   calc();
-  };
- }
 }
 
 function calc(){
@@ -246,10 +246,6 @@ function calc(){
  const cols=["PC","CF","EC","ROBOT","ACC","FORMULATIONS","EXC"];
  const lab={PC:"PC",CF:"CF",EC:"EC",ROBOT:"Robot",ACC:"Akc.",FORMULATIONS:"Form.",EXC:"Wyj."};
  let h=`<div class="c"><div class="mu">Razem do wypłaty${cfg.isMgr?" (tryb kierownika)":""}</div><div class="big">${zl(finalTot)}</div>`;
- h+=`<div class="bonus-row">`;
- h+=`<label class="bonus-box" for="cb80"><input id="cb80" type="checkbox" ${cfg.b80?"checked":""}><span>+10% za 80% targetu</span></label>`;
- h+=`<label class="bonus-box" for="cb100"><input id="cb100" type="checkbox" ${cfg.b100?"checked":""}><span>+10% za 100% targetu</span></label>`;
- h+=`</div>`;
  if(cfg.b80 || cfg.b100){
   h+=`<div class="mu">Baza: ${zl(baseTot)}${cfg.b80?` + 10% (80%): ${zl(bonus80)}`:""}${cfg.b100?` + 10% (100%): ${zl(bonus100)}`:""}</div>`;
  }
@@ -268,7 +264,6 @@ function calc(){
  });
  h+=`</tbody></table></div></div>`;
  $("out").innerHTML=h;
- bindBonusEvents();
 }
 initUI();
 </script>
