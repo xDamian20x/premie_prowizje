@@ -46,11 +46,11 @@ tfoot td{font-weight:700}.mu{color:var(--mu);font-size:13px}.wa{color:var(--wa)}
 <div class="g" id="rates"></div>
 <div class="g2">
 <div>
-<label>Modele specjalne (stawka „Specjalne”) – wyższy priorytet niż kategoria</label>
-<textarea id="spec"></textarea>
+<label>Produkty za stawkę CF(30) – jedna nazwa lub fragment w linii</label>
+<textarea id="cf30"></textarea>
 </div>
 <div>
-<label>Wyjątki (stawka „Wyjątek”) – najwyższy priorytet (nadpisuje kategorię i specjalne)</label>
+<label>Wyjątki (stawka „Wyjątek”) – najwyższy priorytet</label>
 <textarea id="exc" placeholder="np. V12 Slim Absolute"></textarea>
 </div>
 </div>
@@ -63,23 +63,23 @@ tfoot td{font-weight:700}.mu{color:var(--mu);font-size:13px}.wa{color:var(--wa)}
 const KEYS=[
  ["PC","PC",15],
  ["CF","CF",20],
+ ["CF30","CF(30)",30],
  ["EC","EC",20],
  ["ROBOT","Robot",50],
  ["ACC","Akcesoria",5],
  ["FORMULATIONS","Formulations",5],
- ["SPEC","Specjalne",30],
  ["EXC","Wyjątek",40]
 ];
-const DEF_SPEC="SV47 V15 DT Submarine EU/CH/TR SYe/Ir/Nk\n692B Piston Animal Submarine\n692B Piston Animal Core";
-let cfg={rates:{},spec:DEF_SPEC,exc:""};
+const DEF_CF30="SV47 V15 DT Submarine EU/CH/TR SYe/Ir/Nk\n692B Piston Animal Submarine\n692B Piston Animal Core";
+let cfg={rates:{},cf30:DEF_CF30,exc:""};
 KEYS.forEach(k=>cfg.rates[k[0]]=k[2]);
 
 try{
- const s=localStorage.getItem("prow_cfg_v2");
+ const s=localStorage.getItem("prow_cfg_v3");
  if(s){
   const o=JSON.parse(s);
   Object.assign(cfg.rates,o.rates||{});
-  if(o.spec!==undefined)cfg.spec=o.spec;
+  if(o.cf30!==undefined)cfg.cf30=o.cf30;
   if(o.exc!==undefined)cfg.exc=o.exc;
  }
 }catch(e){}
@@ -89,14 +89,14 @@ const $=id=>document.getElementById(id);
 const norm=s=>String(s==null?"":s).trim().toLowerCase();
 const zl=n=>n.toLocaleString("pl-PL")+" zł";
 
-function save(){try{localStorage.setItem("prow_cfg_v2",JSON.stringify(cfg))}catch(e){}}
+function save(){try{localStorage.setItem("prow_cfg_v3",JSON.stringify(cfg))}catch(e){}}
 
 function initUI(){
  $("rates").innerHTML=KEYS.map(k=>`<div><label>${k[1]}</label><input type="number" min="0" data-k="${k[0]}" value="${cfg.rates[k[0]]}"></div>`).join("");
- $("spec").value=cfg.spec;
+ $("cf30").value=cfg.cf30;
  $("exc").value=cfg.exc;
  $("rates").oninput=e=>{cfg.rates[e.target.dataset.k]=parseFloat(e.target.value)||0;save();calc()};
- $("spec").oninput=e=>{cfg.spec=e.target.value;save();calc()};
+ $("cf30").oninput=e=>{cfg.cf30=e.target.value;save();calc()};
  $("exc").oninput=e=>{cfg.exc=e.target.value;save();calc()};
 }
 
@@ -132,7 +132,7 @@ function parseSheet(name){
 function calc(){
  if(!wb){$("out").innerHTML="";return}
  const exc=cfg.exc.split("\n").map(norm).filter(Boolean);
- const spec=cfg.spec.split("\n").map(norm).filter(Boolean);
+ const cf30List=cfg.cf30.split("\n").map(norm).filter(Boolean);
  const R=cfg.rates;
  let recs=[];const fsv=$("fs").value;(fsv==="*"?shopSheets:[shopSheets[fsv]]).forEach(n=>recs=recs.concat(parseSheet(n)));
  const pl=[...new Set(recs.map(r=>r.person))].sort();if(!pl.includes(fPerson))fPerson="*";
@@ -142,17 +142,22 @@ function calc(){
  recs.forEach(r=>{
   const prodNorm=norm(r.product);
   const isE=exc.some(x=>prodNorm.includes(x));
-  const isS=!isE && spec.some(x=>prodNorm.includes(x));
-  let key=isE?"EXC":(isS?"SPEC":r.cat);
-  let pay=R[key];
-  if(pay===undefined){pay=0;unk[r.cat||"(pusta)"]=(unk[r.cat||"(pusta)"]||0)+1}
+  const isCF30=!isE && cf30List.some(x=>prodNorm.includes(x));
+  let key=isE?"EXC":r.cat;
+  let pay=0;
+  if(isE){pay=R.EXC;}
+  else if(isCF30){pay=R.CF30;key="CF";}
+  else{
+   pay=R[key];
+   if(pay===undefined){pay=0;unk[r.cat||"(pusta)"]=(unk[r.cat||"(pusta)"]||0)+1}
+  }
   r.key=key;r.pay=pay;
   const p=P[r.person]=P[r.person]||{n:0,sum:0,by:{}};
   p.n++;p.sum+=r.pay;p.by[key]=(p.by[key]||0)+1;
   const s=S[r.shop]=S[r.shop]||{n:0,sum:0};s.n++;s.sum+=r.pay;tot+=r.pay;
  });
- const cols=["PC","CF","EC","ROBOT","ACC","FORMULATIONS","SPEC","EXC"];
- const lab={PC:"PC",CF:"CF",EC:"EC",ROBOT:"Robot",ACC:"Akc.",FORMULATIONS:"Form.",SPEC:"Spec.",EXC:"Wyj."};
+ const cols=["PC","CF","EC","ROBOT","ACC","FORMULATIONS","EXC"];
+ const lab={PC:"PC",CF:"CF",EC:"EC",ROBOT:"Robot",ACC:"Akc.",FORMULATIONS:"Form.",EXC:"Wyj."};
  let h=`<div class="c"><div class="mu">Razem do wypłaty</div><div class="big">${zl(tot)}</div><div class="mu">${recs.length} sprzedaży z ${Object.keys(S).length} arkuszy</div>`;
  if(!recs.length)h+='<p class="wa">Nie znaleziono żadnych sprzedaży w wybranych arkuszach (szukam nagłówków Osoba i Produkt).</p>';
  if(Object.keys(unk).length)h+=`<p class="wa">Brak stawki dla kategorii: ${Object.entries(unk).map(([k,v])=>k+" ("+v+")").join(", ")} – policzono 0 zł.</p>`;
@@ -164,7 +169,6 @@ function calc(){
  recs.forEach(r=>{
   let cLab=r.cat;
   if(r.key==="EXC")cLab="WYJ. ("+r.cat+")";
-  else if(r.key==="SPEC")cLab="SPEC. ("+r.cat+")";
   h+=`<tr><td>${r.shop}</td><td class="l">${r.person}</td><td class="l">${r.product}</td><td>${cLab}</td><td>${zl(r.pay)}</td></tr>`;
  });
  h+=`</tbody></table></div></div>`;
