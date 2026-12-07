@@ -57,7 +57,7 @@ tfoot td{font-weight:700}.mu{color:var(--mu);font-size:13px}.wa{color:var(--wa)}
 </div>
 <div class="g" id="rates"></div>
 <div style="margin-top:12px">
-<label>Wyjątki za stawkę wyjątku jedna nazwa produktu w linii </label>
+<label>Wyjątki za stawkę wyjątku – jedna nazwa produktu w linii (wystarczy fragment nazwy)</label>
 <textarea id="exc" placeholder="np. V12 Slim Absolute"></textarea>
 </div>
 <p class="mu" style="margin-top:8px">Ustawienia zapamiętują się w tej przeglądarce.</p>
@@ -192,15 +192,24 @@ $("file").onchange=async e=>{
 
 function parseSheet(name){
  const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:""});
- let h=rows.findIndex(r=>r.some(c=>norm(c)==="osoba")&&r.some(c=>norm(c)==="produkt"));
+ let h=rows.findIndex(r=>r.some(c=>norm(c)==="produkt"));
  if(h<0)return[];
- const hd=rows[h].map(norm),ix=k=>hd.findIndex(c=>c.startsWith(k));
- const iO=ix("osoba"),iP=ix("produkt"),iC=ix("cat"),iK=ix("kwota"),iA=ix("akces"),iD=ix("data"),iW=ix("week");
+ const hd=rows[h].map(norm);
+ const ix=k=>hd.findIndex(c=>c.startsWith(k));
+ let iO=ix("osoba");
+ if(iO<0)iO=ix("sprzedaw");
+ if(iO<0)iO=ix("handlow");
+ if(iO<0)iO=1;
+ const iP=ix("produkt");
+ let iC=ix("cat");
+ if(iC<0)iC=hd.findIndex(c=>c.includes("źle wpisany")||c.includes("kategor"));
+ if(iC<0)iC=4;
+ const iK=ix("kwota"),iA=ix("akces"),iD=ix("data"),iW=ix("week");
  const shop=name.replace(/^\s*sprzeda[żz]\s*-?\s*/i,"")||name,out=[];
  for(let i=h+1;i<rows.length;i++){
   const r=rows[i],p=String(r[iO]||"").trim(),pr=String(r[iP]||"").trim();
   if(!p||!pr||/źle wpisany/i.test(pr))continue;
-  out.push({shop,person:p,product:pr,cat:String(r[iC]||"").trim().toUpperCase(),amount:parseFloat(String(r[iK]).replace(/[^\d,.-]/g,"").replace(",","."))||0,acc:iA>=0?String(r[iA]||"").trim():"",week:iW>=0?r[iW]:""});
+  out.push({shop,person:p,product:pr,cat:String(r[iC]||"").trim().toUpperCase(),amount:iK>=0?(parseFloat(String(r[iK]).replace(/[^\d,.-]/g,"").replace(",","."))||0):0,acc:iA>=0?String(r[iA]||"").trim():"",week:iW>=0?r[iW]:""});
  }
  return out;
 }
@@ -250,7 +259,7 @@ function calc(){
   h+=`<div class="mu">Baza: ${zl(baseTot)}${cfg.b80?` + 10% (80%): ${zl(bonus80)}`:""}${cfg.b100?` + 10% (100%): ${zl(bonus100)}`:""}</div>`;
  }
  h+=`<div class="mu">${recs.length} sprzedaży z ${Object.keys(S).length} arkuszy</div>`;
- if(!recs.length)h+='<p class="wa">Nie znaleziono żadnych sprzedaży w wybranych arkuszach (szukam nagłówków Osoba i Produkt).</p>';
+ if(!recs.length)h+='<p class="wa">Nie znaleziono żadnych sprzedaży w wybranych arkuszach (szukam nagłówka Produkt oraz kolumny z osobą).</p>';
  if(Object.keys(unk).length)h+=`<p class="wa">Brak stawki dla kategorii: ${Object.entries(unk).map(([k,v])=>k+" ("+v+")").join(", ")} – policzono 0 zł.</p>`;
  h+=`</div><div class="c"><h2>Per osoba</h2><div class="sw"><table><thead><tr><th>Osoba</th>${cols.map(c=>`<th>${lab[c]}</th>`).join("")}<th>Suma</th></tr></thead><tbody>`;
  Object.entries(P).sort((a,b)=>b[1].sum-a[1].sum).forEach(([n,p])=>{h+=`<tr><td>${n}</td>${cols.map(c=>`<td>${p.by[c]||0}</td>`).join("")}<td>${zl(p.sum)}</td></tr>`});
