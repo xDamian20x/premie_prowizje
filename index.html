@@ -131,3 +131,10 @@ function calc(){
  Object.entries(S).forEach(([n,s])=>{h+=`<tr><td>${n}</td><td>${s.n}</td><td>${zl(s.sum)}</td></tr>`});
  h+=`</tbody></table></div></div><div class="c"><h2>Szczegóły</h2><div class="sw"><table><thead><tr><th>Sklep</th><th class="l">Osoba</th><th class="l">Produkt</th><th>Cat</th><th>Akc.</th><th>Zł</th></tr></thead><tbody>`;
  recs.forEach(r=>{h+=`<tr><td>${r.shop}</td><td class="l">${r.person}</td><td class="l">${r.product}</td><td>${r.key==="EXC"?"WYJ. ("+r.cat+")":r.cat}</td><td>${r.acc?"tak":""}</td><td>${zl(r.pay)}</td></tr>`});
+ h+=`</tbody></table></div></div>`;
+ $("out").innerHTML=h;
+}
+initUI();
+</script>
+</body>
+</html>
