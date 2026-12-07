@@ -192,24 +192,80 @@ $("file").onchange=async e=>{
 
 function parseSheet(name){
  const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:""});
- let h=rows.findIndex(r=>r.some(c=>norm(c)==="produkt"));
- if(h<0)return[];
+ if(!rows.length)return[];
+
+ let h=rows.findIndex(r=>r.some(c=>norm(c).includes("produkt")));
+ if(h<0)h=0;
+
  const hd=rows[h].map(norm);
  const ix=k=>hd.findIndex(c=>c.startsWith(k));
+
+ let iP=hd.findIndex(c=>c.includes("produkt"));
+ if(iP<0)iP=hd.findIndex(c=>c.includes("model")||c.includes("nazwa"));
+
  let iO=ix("osoba");
+ if(iO<0)iO=ix("ekspert");
+ if(iO<0)iO=hd.findIndex(c=>c.includes("ekspert"));
  if(iO<0)iO=ix("sprzedaw");
  if(iO<0)iO=ix("handlow");
- if(iO<0)iO=1;
- const iP=ix("produkt");
+ if(iO<0)iO=ix("imie")>=0?ix("imie"):ix("imię");
+
+ if(iO<0){
+  const sample=rows.slice(h+1,h+30);
+  const colCount=Math.max(...rows.map(r=>r.length),0);
+  let bestCol=-1,bestScore=-1;
+  for(let c=0;c<colCount;c++){
+   if(c===iP)continue;
+   let score=0;
+   for(const r of sample){
+    const val=String(r[c]||"").trim();
+    if(!val||val.length>25||/\d/.test(val)||/źle wpisany/i.test(val))continue;
+    if(/^[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]+(\s+[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]+)?$/.test(val)){
+     score+=2;
+    }else if(/^[a-zA-ZąćęłńóśźżĄĆĘŁŃÓŚŹŻ\s-]{2,}$/.test(val)){
+     score+=1;
+    }
+   }
+   if(score>bestScore){bestScore=score;bestCol=c;}
+  }
+  iO=bestScore>0?bestCol:1;
+ }
+
+ if(iP<0)iP=Math.max(0,iO+2);
+
  let iC=ix("cat");
- if(iC<0)iC=hd.findIndex(c=>c.includes("źle wpisany")||c.includes("kategor"));
+ if(iC<0)iC=hd.findIndex(c=>c.includes("kategor")||c.includes("źle wpisany"));
+ if(iC<0){
+  const knownCats=new Set(["PC","CF","EC","ROBOT","ACC","FORMULATIONS","FORMULATION","ORAL","ORAL CARE","EXC"]);
+  const sample=rows.slice(h+1,h+30);
+  const colCount=Math.max(...rows.map(r=>r.length),0);
+  for(let c=0;c<colCount;c++){
+   if(c===iO||c===iP)continue;
+   if(sample.some(r=>knownCats.has(String(r[c]||"").trim().toUpperCase()))){
+    iC=c;
+    break;
+   }
+  }
+ }
  if(iC<0)iC=4;
- const iK=ix("kwota"),iA=ix("akces"),iD=ix("data"),iW=ix("week");
+
+ const iK=ix("kwota"),iA=ix("akces"),iW=ix("week");
  const shop=name.replace(/^\s*sprzeda[żz]\s*-?\s*/i,"")||name,out=[];
+
  for(let i=h+1;i<rows.length;i++){
-  const r=rows[i],p=String(r[iO]||"").trim(),pr=String(r[iP]||"").trim();
+  const r=rows[i];
+  const p=iO>=0?String(r[iO]||"").trim():"";
+  const pr=iP>=0?String(r[iP]||"").trim():"";
   if(!p||!pr||/źle wpisany/i.test(pr))continue;
-  out.push({shop,person:p,product:pr,cat:String(r[iC]||"").trim().toUpperCase(),amount:iK>=0?(parseFloat(String(r[iK]).replace(/[^\d,.-]/g,"").replace(",","."))||0):0,acc:iA>=0?String(r[iA]||"").trim():"",week:iW>=0?r[iW]:""});
+  out.push({
+   shop,
+   person:p,
+   product:pr,
+   cat:iC>=0?String(r[iC]||"").trim().toUpperCase():"",
+   amount:iK>=0?(parseFloat(String(r[iK]).replace(/[^\d,.-]/g,"").replace(",","."))||0):0,
+   acc:iA>=0?String(r[iA]||"").trim():"",
+   week:iW>=0?r[iW]:""
+  });
  }
  return out;
 }
