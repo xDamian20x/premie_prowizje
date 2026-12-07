@@ -99,7 +99,7 @@ function calc(){
  const P={},S={},unk={};let tot=0;
  recs.forEach(r=>{
   const isE=exc.some(x=>norm(r.product).includes(x));
-  let key=isE?"EXC":(/PREMIUM/.test(r.cat)?"PREMIUM":r.cat);
+  let key=isE?"EXC":r.cat;
   let pay=isE?R.EXC:R[key];
   if(pay===undefined){pay=0;unk[r.cat||"(pusta)"]=(unk[r.cat||"(pusta)"]||0)+1}
   const acc=r.acc?R.ACC:0;
@@ -108,7 +108,7 @@ function calc(){
   p.n++;p.sum+=r.pay;p.acc+=acc?1:0;p.by[key]=(p.by[key]||0)+1;
   const s=S[r.shop]=S[r.shop]||{n:0,sum:0};s.n++;s.sum+=r.pay;tot+=r.pay;
  });
- const cols=["PC","CF","EC","PREMIUM","EXC"],lab={PC:"PC",CF:"CF",EC:"EC",PREMIUM:"Premium",EXC:"Wyjątki"};
+ const cols=["PC","CF","EC","EXC"],lab={PC:"PC",CF:"CF",EC:"EC",EXC:"Wyjątki"};
  let h=`<div class="c"><div class="mu">Razem do wypłaty</div><div class="big">${zl(tot)}</div><div class="mu">${recs.length} sprzedaży z ${Object.keys(S).length} arkuszy</div>`;
  if(Object.keys(unk).length)h+=`<p class="wa">Brak stawki dla kategorii: ${Object.entries(unk).map(([k,v])=>k+" ("+v+")").join(", ")} – policzono 0 zł.</p>`;
  h+=`</div><div class="c"><h2>Per osoba</h2><div class="sw"><table><thead><tr><th>Osoba</th>${cols.map(c=>`<th>${lab[c]}</th>`).join("")}<th>Akc.</th><th>Suma</th></tr></thead><tbody>`;
