@@ -12,13 +12,14 @@
 :root[data-theme="dark"]{--bg:#151514;--card:#201f1e;--tx:#ececE8;--mu:#a2a29b;--ac:#6ea8ff;--bd:#33322f;--ok:#58c88a;--wa:#f0a560}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:900px;margin:0 auto;padding:16px}
+main{max-width:950px;margin:0 auto;padding:16px}
 h1{font-size:22px;margin:4px 0 12px}h2{font-size:16px;margin:0 0 8px}
 .c{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
-.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
-label{display:block;font-size:12px;color:var(--mu)}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:10px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+label{display:block;font-size:12px;color:var(--mu);margin-bottom:4px}
 input[type=number],textarea{width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
-textarea{min-height:90px}
+textarea{min-height:95px}
 button,.f{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:10px 14px;font:inherit;cursor:pointer;display:inline-block}
 input[type=file]{display:none}
 .sw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}
@@ -43,30 +44,62 @@ tfoot td{font-weight:700}.mu{color:var(--mu);font-size:13px}.wa{color:var(--wa)}
 <div class="c">
 <h2>2. Stawki (zł za sztukę)</h2>
 <div class="g" id="rates"></div>
-<div style="margin-top:12px">
-<label>Wyjątki za stawkę wyjątku – jedna nazwa produktu w linii (wystarczy fragment nazwy)</label>
+<div class="g2">
+<div>
+<label>Modele specjalne (stawka „Specjalne”) – wyższy priorytet niż kategoria</label>
+<textarea id="spec"></textarea>
+</div>
+<div>
+<label>Wyjątki (stawka „Wyjątek”) – najwyższy priorytet (nadpisuje kategorię i specjalne)</label>
 <textarea id="exc" placeholder="np. V12 Slim Absolute"></textarea>
 </div>
-<p class="mu">Ustawienia zapamiętują się w tej przeglądarce.</p>
+</div>
+<p class="mu" style="margin-top:8px">Ustawienia zapamiętują się w tej przeglądarce.</p>
 </div>
 
 <div id="out"></div>
 </main>
 <script>
-const KEYS=[["PC","PC",15],["CF","CF",20],["EC","EC",20],["ROBOT","Robot",50],["ACC","Akcesoria",5],["EXC","Wyjątek",40]];
-let cfg={rates:{},exc:""};KEYS.forEach(k=>cfg.rates[k[0]]=k[2]);
-try{const s=localStorage.getItem("prow_cfg");if(s){const o=JSON.parse(s);Object.assign(cfg.rates,o.rates||{});cfg.exc=o.exc||""}}catch(e){}
+const KEYS=[
+ ["PC","PC",15],
+ ["CF","CF",20],
+ ["EC","EC",20],
+ ["ROBOT","Robot",50],
+ ["ACC","Akcesoria",5],
+ ["FORMULATIONS","Formulations",5],
+ ["SPEC","Specjalne",30],
+ ["EXC","Wyjątek",40]
+];
+const DEF_SPEC="SV47 V15 DT Submarine EU/CH/TR SYe/Ir/Nk\n692B Piston Animal Submarine\n692B Piston Animal Core";
+let cfg={rates:{},spec:DEF_SPEC,exc:""};
+KEYS.forEach(k=>cfg.rates[k[0]]=k[2]);
+
+try{
+ const s=localStorage.getItem("prow_cfg_v2");
+ if(s){
+  const o=JSON.parse(s);
+  Object.assign(cfg.rates,o.rates||{});
+  if(o.spec!==undefined)cfg.spec=o.spec;
+  if(o.exc!==undefined)cfg.exc=o.exc;
+ }
+}catch(e){}
+
 let wb=null,sel={},fPerson="*",shopSheets=[];
 const $=id=>document.getElementById(id);
 const norm=s=>String(s==null?"":s).trim().toLowerCase();
 const zl=n=>n.toLocaleString("pl-PL")+" zł";
-function save(){try{localStorage.setItem("prow_cfg",JSON.stringify(cfg))}catch(e){}}
+
+function save(){try{localStorage.setItem("prow_cfg_v2",JSON.stringify(cfg))}catch(e){}}
+
 function initUI(){
  $("rates").innerHTML=KEYS.map(k=>`<div><label>${k[1]}</label><input type="number" min="0" data-k="${k[0]}" value="${cfg.rates[k[0]]}"></div>`).join("");
+ $("spec").value=cfg.spec;
  $("exc").value=cfg.exc;
  $("rates").oninput=e=>{cfg.rates[e.target.dataset.k]=parseFloat(e.target.value)||0;save();calc()};
+ $("spec").oninput=e=>{cfg.spec=e.target.value;save();calc()};
  $("exc").oninput=e=>{cfg.exc=e.target.value;save();calc()};
 }
+
 $("file").onchange=async e=>{
  const f=e.target.files[0];if(!f)return;$("fn").textContent=" "+f.name;$("out").innerHTML="";
  try{
@@ -80,6 +113,7 @@ $("file").onchange=async e=>{
  $("sheets").onchange=ev=>{if(ev.target.id==="fs")fPerson="*";if(ev.target.id==="fp")fPerson=ev.target.value;calc()};
  try{calc()}catch(err){$("out").innerHTML='<div class="c wa">Błąd przy liczeniu: '+err.message+'</div>'}
 };
+
 function parseSheet(name){
  const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:""});
  let h=rows.findIndex(r=>r.some(c=>norm(c)==="osoba")&&r.some(c=>norm(c)==="produkt"));
@@ -94,25 +128,31 @@ function parseSheet(name){
  }
  return out;
 }
+
 function calc(){
  if(!wb){$("out").innerHTML="";return}
- const exc=cfg.exc.split("\n").map(norm).filter(Boolean),R=cfg.rates;
+ const exc=cfg.exc.split("\n").map(norm).filter(Boolean);
+ const spec=cfg.spec.split("\n").map(norm).filter(Boolean);
+ const R=cfg.rates;
  let recs=[];const fsv=$("fs").value;(fsv==="*"?shopSheets:[shopSheets[fsv]]).forEach(n=>recs=recs.concat(parseSheet(n)));
  const pl=[...new Set(recs.map(r=>r.person))].sort();if(!pl.includes(fPerson))fPerson="*";
  $("fp").innerHTML='<option value="*">Wszystkie osoby</option>'+pl.map(p=>`<option>${p}</option>`).join("");$("fp").value=fPerson;
  recs=recs.filter(r=>fPerson==="*"||r.person===fPerson);
  const P={},S={},unk={};let tot=0;
  recs.forEach(r=>{
-  const isE=exc.some(x=>norm(r.product).includes(x));
-  let key=isE?"EXC":r.cat;
-  let pay=isE?R.EXC:R[key];
+  const prodNorm=norm(r.product);
+  const isE=exc.some(x=>prodNorm.includes(x));
+  const isS=!isE && spec.some(x=>prodNorm.includes(x));
+  let key=isE?"EXC":(isS?"SPEC":r.cat);
+  let pay=R[key];
   if(pay===undefined){pay=0;unk[r.cat||"(pusta)"]=(unk[r.cat||"(pusta)"]||0)+1}
   r.key=key;r.pay=pay;
   const p=P[r.person]=P[r.person]||{n:0,sum:0,by:{}};
   p.n++;p.sum+=r.pay;p.by[key]=(p.by[key]||0)+1;
   const s=S[r.shop]=S[r.shop]||{n:0,sum:0};s.n++;s.sum+=r.pay;tot+=r.pay;
  });
- const cols=["PC","CF","EC","ROBOT","ACC","EXC"],lab={PC:"PC",CF:"CF",EC:"EC",ROBOT:"Robot",ACC:"Akcesoria",EXC:"Wyjątki"};
+ const cols=["PC","CF","EC","ROBOT","ACC","FORMULATIONS","SPEC","EXC"];
+ const lab={PC:"PC",CF:"CF",EC:"EC",ROBOT:"Robot",ACC:"Akc.",FORMULATIONS:"Form.",SPEC:"Spec.",EXC:"Wyj."};
  let h=`<div class="c"><div class="mu">Razem do wypłaty</div><div class="big">${zl(tot)}</div><div class="mu">${recs.length} sprzedaży z ${Object.keys(S).length} arkuszy</div>`;
  if(!recs.length)h+='<p class="wa">Nie znaleziono żadnych sprzedaży w wybranych arkuszach (szukam nagłówków Osoba i Produkt).</p>';
  if(Object.keys(unk).length)h+=`<p class="wa">Brak stawki dla kategorii: ${Object.entries(unk).map(([k,v])=>k+" ("+v+")").join(", ")} – policzono 0 zł.</p>`;
@@ -121,7 +161,12 @@ function calc(){
  h+=`</tbody></table></div></div><div class="c"><h2>Per sklep</h2><div class="sw"><table><thead><tr><th>Sklep</th><th>Sprzedaży</th><th>Suma</th></tr></thead><tbody>`;
  Object.entries(S).forEach(([n,s])=>{h+=`<tr><td>${n}</td><td>${s.n}</td><td>${zl(s.sum)}</td></tr>`});
  h+=`</tbody></table></div></div><div class="c"><h2>Szczegóły</h2><div class="sw"><table><thead><tr><th>Sklep</th><th class="l">Osoba</th><th class="l">Produkt</th><th>Cat</th><th>Zł</th></tr></thead><tbody>`;
- recs.forEach(r=>{h+=`<tr><td>${r.shop}</td><td class="l">${r.person}</td><td class="l">${r.product}</td><td>${r.key==="EXC"?"WYJ. ("+r.cat+")":r.cat}</td><td>${zl(r.pay)}</td></tr>`});
+ recs.forEach(r=>{
+  let cLab=r.cat;
+  if(r.key==="EXC")cLab="WYJ. ("+r.cat+")";
+  else if(r.key==="SPEC")cLab="SPEC. ("+r.cat+")";
+  h+=`<tr><td>${r.shop}</td><td class="l">${r.person}</td><td class="l">${r.product}</td><td>${cLab}</td><td>${zl(r.pay)}</td></tr>`;
+ });
  h+=`</tbody></table></div></div>`;
  $("out").innerHTML=h;
 }
