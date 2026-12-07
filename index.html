@@ -54,7 +54,7 @@ tfoot td{font-weight:700}.mu{color:var(--mu);font-size:13px}.wa{color:var(--wa)}
 </div>
 <div class="g" id="rates"></div>
 <div style="margin-top:12px">
-<label>Wyjątki za stawkę wyjątku jedna nazwa produktu w linii </label>
+<label>Wyjątki za stawkę wyjątku – jedna nazwa produktu w linii (wystarczy fragment nazwy)</label>
 <textarea id="exc" placeholder="np. V12 Slim Absolute"></textarea>
 </div>
 <p class="mu" style="margin-top:8px">Ustawienia zapamiętują się w tej przeglądarce.</p>
@@ -75,7 +75,7 @@ const KEYS=[
 ];
 
 const DEF_STD_RATES={PC:15,CF:20,CF30:30,EC:20,ROBOT:50,ACC:5,FORMULATIONS:5,EXC:40};
-const DEF_MGR_RATES={PC:15,CF:20,CF30:10,EC:20,ROBOT:50,ACC:5,FORMULATIONS:0,EXC:40};
+const DEF_MGR_RATES={PC:15,CF:20,CF30:30,EC:20,ROBOT:50,ACC:5,FORMULATIONS:0,EXC:40};
 
 const DEF_CF30=[
  "SV47 V15 DT Submarine EU/CH/TR SYe/Ir/Nk",
@@ -92,7 +92,7 @@ let cfg={
 };
 
 try{
- const s=localStorage.getItem("prow_cfg_v6");
+ const s=localStorage.getItem("prow_cfg_v8");
  if(s){
   const o=JSON.parse(s);
   if(typeof o.isMgr==="boolean")cfg.isMgr=o.isMgr;
@@ -113,13 +113,13 @@ function activeRates(){
 }
 
 function save(){
- try{localStorage.setItem("prow_cfg_v6",JSON.stringify(cfg))}catch(e){}
+ try{localStorage.setItem("prow_cfg_v8",JSON.stringify(cfg))}catch(e){}
 }
 
 function renderRatesInputs(){
  const R=activeRates();
  $("rates").innerHTML=KEYS.map(k=>{
-  const lbl=(cfg.isMgr && k[0]==="CF30") ? "CF (kier. 10)" : k[1];
+  const lbl=(cfg.isMgr && k[0]==="CF30") ? "CF(30) (−20)" : k[1];
   return `<div><label>${lbl}</label><input type="number" min="0" data-k="${k[0]}" value="${R[k[0]]}"></div>`;
  }).join("");
  $("rates").oninput=e=>{
@@ -198,7 +198,7 @@ function calc(){
   if(isE){
    pay=R.EXC;
   }else if(isCF30){
-   pay=R.CF30;
+   pay=cfg.isMgr ? Math.max(0, R.CF30 - 20) : R.CF30;
    key="CF";
   }else{
    pay=R[key];
