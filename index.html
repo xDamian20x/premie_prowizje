@@ -83,17 +83,6 @@ const DEF_CF30=[
  "692B Piston Animal Core"
 ];
 
-const MGR_CF30_KEYWORDS=[
- "sv47 v15 dt submarine eu/ch/tr sye/ir/nk",
- "692b piston animal submarine",
- "692b piston animal core",
- "gen5",
- "submarine",
- "wash",
- "piston",
- "sv53a"
-];
-
 let cfg={
  isMgr:false,
  rates:{...DEF_STD_RATES},
@@ -103,7 +92,7 @@ let cfg={
 };
 
 try{
- const s=localStorage.getItem("prow_cfg_v5");
+ const s=localStorage.getItem("prow_cfg_v6");
  if(s){
   const o=JSON.parse(s);
   if(typeof o.isMgr==="boolean")cfg.isMgr=o.isMgr;
@@ -124,13 +113,13 @@ function activeRates(){
 }
 
 function save(){
- try{localStorage.setItem("prow_cfg_v5",JSON.stringify(cfg))}catch(e){}
+ try{localStorage.setItem("prow_cfg_v6",JSON.stringify(cfg))}catch(e){}
 }
 
 function renderRatesInputs(){
  const R=activeRates();
  $("rates").innerHTML=KEYS.map(k=>{
-  const lbl=(cfg.isMgr && k[0]==="CF30") ? "Dodatek spec. (+)" : k[1];
+  const lbl=(cfg.isMgr && k[0]==="CF30") ? "CF (kier. 10)" : k[1];
   return `<div><label>${lbl}</label><input type="number" min="0" data-k="${k[0]}" value="${R[k[0]]}"></div>`;
  }).join("");
  $("rates").oninput=e=>{
@@ -190,7 +179,7 @@ function parseSheet(name){
 function calc(){
  if(!wb){$("out").innerHTML="";return}
  const exc=cfg.exc.split("\n").map(norm).filter(Boolean);
- const cf30List=(cfg.isMgr ? MGR_CF30_KEYWORDS : (cfg.cf30||[])).map(norm).filter(Boolean);
+ const cf30List=(cfg.cf30||[]).map(norm).filter(Boolean);
  const R=activeRates();
  let recs=[];const fsv=$("fs").value;(fsv==="*"?shopSheets:[shopSheets[fsv]]).forEach(n=>recs=recs.concat(parseSheet(n)));
  const pl=[...new Set(recs.map(r=>r.person))].sort();if(!pl.includes(fPerson))fPerson="*";
@@ -200,7 +189,7 @@ function calc(){
  recs.forEach(r=>{
   const prodNorm=norm(r.product);
   const isE=exc.some(x=>prodNorm.includes(x));
-  const isSpec=!isE && cf30List.some(x=>prodNorm.includes(x));
+  const isCF30=!isE && cf30List.some(x=>prodNorm.includes(x));
   let catNorm=r.cat;
   if(cfg.isMgr && (catNorm==="ORAL" || catNorm==="ORAL CARE"))catNorm="FORMULATIONS";
 
@@ -208,15 +197,9 @@ function calc(){
   let pay=0;
   if(isE){
    pay=R.EXC;
-  }else if(isSpec){
-   if(cfg.isMgr){
-    const baseCat=(R[catNorm]!==undefined)?R[catNorm]:0;
-    pay=baseCat + R.CF30;
-    key=catNorm || "CF";
-   }else{
-    pay=R.CF30;
-    key="CF";
-   }
+  }else if(isCF30){
+   pay=R.CF30;
+   key="CF";
   }else{
    pay=R[key];
    if(pay===undefined){pay=0;unk[r.cat||"(pusta)"]=(unk[r.cat||"(pusta)"]||0)+1}
