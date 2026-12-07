@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kalkulator prowizji</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>if(!window.XLSX){document.write('<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>')}</script>
 <style>
 :root{--bg:#f6f6f3;--card:#fff;--tx:#1d1d1b;--mu:#6b6b66;--ac:#1f6feb;--bd:#e2e2dc;--ok:#157347;--wa:#b54708;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151514;--card:#201f1e;--tx:#ececE8;--mu:#a2a29b;--ac:#6ea8ff;--bd:#33322f;--ok:#58c88a;--wa:#f0a560}}
@@ -52,7 +53,7 @@ tfoot td{font-weight:700}.mu{color:var(--mu);font-size:13px}.wa{color:var(--wa)}
 <div id="out"></div>
 </main>
 <script>
-const KEYS=[["PC","PC",15],["CF","CF",20],["EC","EC",20],["ACC","Akcesoria",5],["EXC","Wyjątek",40]];
+const KEYS=[["PC","PC",15],["CF","CF",20],["EC","EC",20],["ROBOT","Robot",50],["ACC","Akcesoria",5],["EXC","Wyjątek",40]];
 let cfg={rates:{},exc:""};KEYS.forEach(k=>cfg.rates[k[0]]=k[2]);
 try{const s=localStorage.getItem("prow_cfg");if(s){const o=JSON.parse(s);Object.assign(cfg.rates,o.rates||{});cfg.exc=o.exc||""}}catch(e){}
 let wb=null,sel={},fPerson="*",shopSheets=[];
@@ -67,13 +68,17 @@ function initUI(){
  $("exc").oninput=e=>{cfg.exc=e.target.value;save();calc()};
 }
 $("file").onchange=async e=>{
- const f=e.target.files[0];if(!f)return;$("fn").textContent=" "+f.name;
- wb=XLSX.read(await f.arrayBuffer(),{type:"array"});sel={};
+ const f=e.target.files[0];if(!f)return;$("fn").textContent=" "+f.name;$("out").innerHTML="";
+ try{
+  if(!window.XLSX)throw new Error("Biblioteka do czytania Excela się nie wczytała. Odśwież stronę przy włączonym internecie.");
+  wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
+ }catch(err){wb=null;$("out").innerHTML='<div class="c wa">Nie udało się odczytać pliku: '+err.message+'</div>';return}
+ sel={};
  wb.SheetNames.forEach(n=>sel[n]=/^sprzeda/i.test(n.trim()));
  const sp=wb.SheetNames.filter(n=>/^sprzeda/i.test(n.trim()));shopSheets=sp.length?sp:wb.SheetNames;fPerson="*";
  $("sheets").innerHTML='<div class="g"><div><label>Sklep</label><select id="fs" style="width:100%;padding:8px;font:inherit"><option value="*">Wszystkie sklepy</option>'+shopSheets.map((n,i)=>`<option value="${i}">${n.replace(/^\s*sprzeda[żz]\s*-?\s*/i,"")||n}</option>`).join("")+'</select></div><div><label>Osoba</label><select id="fp" style="width:100%;padding:8px;font:inherit"></select></div></div>';
  $("sheets").onchange=ev=>{if(ev.target.id==="fs")fPerson="*";if(ev.target.id==="fp")fPerson=ev.target.value;calc()};
- calc();
+ try{calc()}catch(err){$("out").innerHTML='<div class="c wa">Błąd przy liczeniu: '+err.message+'</div>'}
 };
 function parseSheet(name){
  const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:""});
@@ -108,8 +113,9 @@ function calc(){
   p.n++;p.sum+=r.pay;p.acc+=acc?1:0;p.by[key]=(p.by[key]||0)+1;
   const s=S[r.shop]=S[r.shop]||{n:0,sum:0};s.n++;s.sum+=r.pay;tot+=r.pay;
  });
- const cols=["PC","CF","EC","EXC"],lab={PC:"PC",CF:"CF",EC:"EC",EXC:"Wyjątki"};
+ const cols=["PC","CF","EC","ROBOT","EXC"],lab={PC:"PC",CF:"CF",EC:"EC",ROBOT:"Robot",EXC:"Wyjątki"};
  let h=`<div class="c"><div class="mu">Razem do wypłaty</div><div class="big">${zl(tot)}</div><div class="mu">${recs.length} sprzedaży z ${Object.keys(S).length} arkuszy</div>`;
+ if(!recs.length)h+='<p class="wa">Nie znaleziono żadnych sprzedaży w wybranych arkuszach (szukam nagłówków Osoba i Produkt).</p>';
  if(Object.keys(unk).length)h+=`<p class="wa">Brak stawki dla kategorii: ${Object.entries(unk).map(([k,v])=>k+" ("+v+")").join(", ")} – policzono 0 zł.</p>`;
  h+=`</div><div class="c"><h2>Per osoba</h2><div class="sw"><table><thead><tr><th>Osoba</th>${cols.map(c=>`<th>${lab[c]}</th>`).join("")}<th>Akc.</th><th>Suma</th></tr></thead><tbody>`;
  Object.entries(P).sort((a,b)=>b[1].sum-a[1].sum).forEach(([n,p])=>{h+=`<tr><td>${n}</td>${cols.map(c=>`<td>${p.by[c]||0}</td>`).join("")}<td>${p.acc}</td><td>${zl(p.sum)}</td></tr>`});
