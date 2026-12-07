@@ -107,7 +107,7 @@ function calc(){
   let key=isE?"EXC":r.cat;
   let pay=isE?R.EXC:R[key];
   if(pay===undefined){pay=0;unk[r.cat||"(pusta)"]=(unk[r.cat||"(pusta)"]||0)+1}
-  const acc=r.acc?R.ACC:0;
+  const acc=(r.acc && !/akcesoria wydane z new model/i.test(r.acc))?R.ACC:0;
   r.key=key;r.pay=pay+acc;r.accPay=acc;
   const p=P[r.person]=P[r.person]||{n:0,acc:0,sum:0,by:{}};
   p.n++;p.sum+=r.pay;p.acc+=acc?1:0;p.by[key]=(p.by[key]||0)+1;
@@ -122,7 +122,7 @@ function calc(){
  h+=`</tbody></table></div></div><div class="c"><h2>Per sklep</h2><div class="sw"><table><thead><tr><th>Sklep</th><th>Sprzedaży</th><th>Suma</th></tr></thead><tbody>`;
  Object.entries(S).forEach(([n,s])=>{h+=`<tr><td>${n}</td><td>${s.n}</td><td>${zl(s.sum)}</td></tr>`});
  h+=`</tbody></table></div></div><div class="c"><h2>Szczegóły</h2><div class="sw"><table><thead><tr><th>Sklep</th><th class="l">Osoba</th><th class="l">Produkt</th><th>Cat</th><th>Akc.</th><th>Zł</th></tr></thead><tbody>`;
- recs.forEach(r=>{h+=`<tr><td>${r.shop}</td><td class="l">${r.person}</td><td class="l">${r.product}</td><td>${r.key==="EXC"?"WYJ. ("+r.cat+")":r.cat}</td><td>${r.acc?"tak":""}</td><td>${zl(r.pay)}</td></tr>`});
+ recs.forEach(r=>{h+=`<tr><td>${r.shop}</td><td class="l">${r.person}</td><td class="l">${r.product}</td><td>${r.key==="EXC"?"WYJ. ("+r.cat+")":r.cat}</td><td>${r.accPay?"tak":(r.acc?'<span class="mu">pominięto</span>':"")}</td><td>${zl(r.pay)}</td></tr>`});
  h+=`</tbody></table></div></div>`;
  $("out").innerHTML=h;
 }
