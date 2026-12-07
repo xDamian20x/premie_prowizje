@@ -103,14 +103,6 @@ function calc(){
  recs=recs.filter(r=>fPerson==="*"||r.person===fPerson);
  const P={},S={},unk={};let tot=0;
  recs.forEach(r=>{
-  if(/gratis/i.test(r.cat)){
-   const g=r.amount>0.01,pg=g?R.ACC:0;
-   r.key="GRATIS";r.pay=pg;r.acc=g?"tak":"";
-   const p=P[r.person]=P[r.person]||{n:0,acc:0,sum:0,by:{}};
-   p.n++;p.sum+=pg;p.acc+=g?1:0;
-   const s=S[r.shop]=S[r.shop]||{n:0,sum:0};s.n++;s.sum+=pg;tot+=pg;
-   return;
-  }
   const isE=exc.some(x=>norm(r.product).includes(x));
   let key=isE?"EXC":r.cat;
   let pay=isE?R.EXC:R[key];
